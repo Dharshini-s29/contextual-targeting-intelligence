@@ -1,0 +1,99 @@
+AtomicAds Contextual Targeting Feedback Loop — Data Exploration
+====================================================================
+This report describes logged data. A match or miss label alone does not establish whether a URL is relevant or irrelevant.
+
+## target_list
+Shape: 1000 rows x 1 columns
+Columns: target
+First five rows:
+                                                                                     target
+                           veranda.com/home-decorators/a29575988/holiday-entertaining-guide
+                                                                             livability.com
+                              rvinspiration.com/decorate/space-saving-christmas-decor-ideas
+nhregister.com/realestate/article/the-old-farmer-s-almanac-predicts-an-unusual-20802005.php
+                                    barndominiumlife.com/3-bedroom-barndominium-floor-plans
+
+Missing values by column: none
+Duplicate records (extra copies): 0
+URL/domain column: target
+Unique domains: 381
+Domains (alphabetical, first 20): 20somethingfinance.com, 3newsnow.com, 6sqft.com, affordablehousing.com, affordablehousinghub.org, amarillo.com, amny.com, androidcentral.com, angiesroost.com, aol.com, apartmenttherapy.com, architecturaldigest.com, archivaldesigns.com, artsandcraftshomes.com, askmen.com, atcharlotteshouse.com, atlanta.urbanize.city, atlantamagazine.com, atomic-ranch.com, austin.culturemap.com
+Additional domains not listed: 361
+URL length in characters (min/median/mean/p90/max): 7 / 58.0 / 62.4 / 100.0 / 189
+Common URL structures (scheme, path depth, query):
+  no-scheme; path-depth=2; no-query: 279
+  no-scheme; path-depth=1; no-query: 277
+  no-scheme; path-depth=3; no-query: 197
+  no-scheme; path-depth=4; no-query: 132
+  no-scheme; path-depth=0; no-query: 73
+  no-scheme; path-depth=5; no-query: 32
+  no-scheme; path-depth=6; no-query: 8
+  no-scheme; path-depth=7; no-query: 2
+sampled_count: column not present
+
+## match_log
+Shape: 10000 rows x 2 columns
+Columns: url, sampled_count
+First five rows:
+                                                                             url  sampled_count
+nypost.com/2026/11/09/real-estate/inside-jensen-huangs-38m-san-francisco-mansion            118
+                                                   realtor.com/realestateforsale             99
+                                                                zillow.com/homes             99
+            goodhousekeeping.com/home/craft-ideas/a74471010/napkin-folding-ideas             98
+                                      rightmove.co.uk/property-to-rent/find.html             98
+
+Missing values by column: none
+Duplicate records (extra copies): 0
+URL/domain column: url
+Unique domains: 100
+Domains (alphabetical, first 20): androidcentral.com, aol.com, apartmenttherapy.com, atlanta.urbanize.city, barndominiumlife.com, bhg.com, blesserhouse.com, bobvila.com, boston.com, bostonmagazine.com, businessinsider.com, cbsnews.com, charlesandhudson.com, chicago.urbanize.city, cnet.com, cottagelife.com, countryliving.com, ctinsider.com, ctpost.com, daft.ie
+Additional domains not listed: 80
+URL length in characters (min/median/mean/p90/max): 8 / 52.0 / 55.3 / 79.0 / 165
+Common URL structures (scheme, path depth, query):
+  no-scheme; path-depth=2; no-query: 7253
+  no-scheme; path-depth=3; no-query: 1911
+  no-scheme; path-depth=4; no-query: 488
+  no-scheme; path-depth=1; no-query: 241
+  no-scheme; path-depth=5; no-query: 85
+  no-scheme; path-depth=0; no-query: 10
+  no-scheme; path-depth=8; no-query: 6
+  no-scheme; path-depth=6; no-query: 6
+Total sampled_count: 193125
+Non-numeric sampled_count values: 0
+
+## miss_log
+Shape: 10000 rows x 2 columns
+Columns: url, sampled_count
+First five rows:
+                                                                                  url  sampled_count
+                                                                  jsonline.com/sports             22
+townandcountrymag.com/leisure/arts-and-culture/g13787924/hanukkah-facts-history-story             21
+                                                                   buzzfeed.com/games             21
+                                 atlas.taboolanews.com/video-page/2220350646723528326             21
+                          simpleflying.com/5-reasons-why-pilots-prefer-the-boeing-787             20
+
+Missing values by column: none
+Duplicate records (extra copies): 0
+URL/domain column: url
+Unique domains: 1958
+Domains (alphabetical, first 20): 07th-expansion.fandom.com, 1011now.com, 101cookbooks.com, 10news.com, 10tv.com, 11alive.com, 12news.com, 12newsnow.com, 12onyourside.com, 12thmanrising.com, 12tomatoes.com, 13abc.com, 13newsnow.com, 13wmaz.com, 14news.com, 2.boredpanda.com, 20minutes.fr, 20minutos.es, 21alivenews.com, 247checkers.com
+Additional domains not listed: 1938
+URL length in characters (min/median/mean/p90/max): 5 / 59.0 / 63.9 / 103.0 / 362
+Common URL structures (scheme, path depth, query):
+  no-scheme; path-depth=1; no-query: 2670
+  no-scheme; path-depth=2; no-query: 2648
+  no-scheme; path-depth=4; no-query: 1836
+  no-scheme; path-depth=3; no-query: 1472
+  no-scheme; path-depth=5; no-query: 647
+  no-scheme; path-depth=0; no-query: 343
+  no-scheme; path-depth=6; no-query: 203
+  no-scheme; path-depth=8; no-query: 61
+  no-scheme; path-depth=9; no-query: 60
+  no-scheme; path-depth=7; no-query: 41
+Total sampled_count: 108392
+Non-numeric sampled_count values: 0
+
+## Cross-log domain overlap
+Domains appearing in both match_log and miss_log: 45
+Shared domains: aol.com, apartmenttherapy.com, bhg.com, blesserhouse.com, bobvila.com, boston.com, businessinsider.com, cbsnews.com, cnet.com, countryliving.com, ctinsider.com, ctpost.com, dallasnews.com, elledecor.com, foxbusiness.com, goodhousekeeping.com, hgtv.com, homesandgardens.com, housebeautiful.com, idealhome.co.uk, inquirer.com, investopedia.com, kiplinger.com, madison.com, newscentermaine.com, newsday.com, nhregister.com, nymag.com, nypost.com, nytimes.com, omaha.com, palmbeachpost.com, pcmag.com, realsimple.com, richmond.com, sfgate.com, southernliving.com, thepioneerwoman.com, timesunion.com, tomsguide.com, townandcountrymag.com, whowhatwear.com, wptv.com, wsj.com, younghouselove.com
+Interpretation: overlap means a domain occurs in both logs; it does not mean every URL on that domain has the same outcome or relevance.

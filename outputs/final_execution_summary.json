@@ -1,0 +1,106 @@
+{
+  "valid": true,
+  "mode": "validated_existing_outputs",
+  "input_rows": {
+    "match_log": 10000,
+    "miss_log": 10000,
+    "target_list": 1000
+  },
+  "outputs": {
+    "scored_matches.csv": {
+      "rows": 10000,
+      "score_min": 0,
+      "score_max": 69,
+      "scored_from_counts": {
+        "crawl": 0,
+        "crawl_failed": 0,
+        "url": 10000
+      }
+    },
+    "scored_misses.csv": {
+      "rows": 10000,
+      "score_min": 0,
+      "score_max": 45,
+      "scored_from_counts": {
+        "crawl": 0,
+        "crawl_failed": 0,
+        "url": 10000
+      }
+    },
+    "crawl_audit.csv": {
+      "rows": 20000,
+      "status_counts": {
+        "skipped": 19900,
+        "selected_but_not_attempted": 100
+      },
+      "historical_per_url_outcomes_included": 0
+    },
+    "match_explanations.csv": {
+      "rows": 10000,
+      "confidence_counts": {
+        "High": 1,
+        "Low": 9447,
+        "Medium": 552
+      }
+    },
+    "miss_explanations.csv": {
+      "rows": 10000,
+      "confidence_counts": {
+        "High": 0,
+        "Low": 9224,
+        "Medium": 776
+      }
+    },
+    "recommendations.csv": {
+      "rows": 3,
+      "additions": 0,
+      "removals": 3,
+      "score_min": 9,
+      "score_max": 14
+    }
+  },
+  "matched_urls_with_target": 10000,
+  "unmatched_urls": 0,
+  "checks_passed": [
+    "exact columns and order",
+    "integer score ranges",
+    "allowed scored_from values",
+    "original URL values and order",
+    "matched_target matching rule",
+    "non-empty reasons",
+    "recommendation action and level values",
+    "removals exist in target_list.csv",
+    "no duplicate recommendation targets",
+    "additions are not already covered",
+    "crawl audit schema and source-aligned rows",
+    "geography, priority, eligibility, and pilot fields are valid",
+    "crawl statuses match saved score provenance",
+    "attempt and selection counts are distinct",
+    "explanation sidecars align with scores, URLs, sources, and confidence labels"
+  ],
+  "crawl_audit_generation": {
+    "path": "outputs\\crawl_audit.csv",
+    "rows": 20000,
+    "dataset_counts": {
+      "matches": 10000,
+      "misses": 10000
+    },
+    "eligible_urls": 19712,
+    "selected_for_pilot": 100,
+    "actually_attempted": 0,
+    "successfully_crawled": 0,
+    "failed": 0,
+    "blocked": 0,
+    "skipped": 19900,
+    "selected_but_not_attempted": 100,
+    "eligible_not_selected_by_budget_or_quotas": 19612,
+    "status_counts": {
+      "skipped": 19900,
+      "selected_but_not_attempted": 100
+    },
+    "historical_per_url_outcomes_included": 0,
+    "http_status_recorded": 0,
+    "cache_status_recorded": 0
+  },
+  "summary_file": "outputs\\final_execution_summary.json"
+}

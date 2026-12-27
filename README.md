@@ -1,822 +1,218 @@
-# Contextual Targeting Intelligence
+﻿# AtomicAds Contextual Targeting Feedback Loop
 
-### An Explainable AI System for Contextual Relevance Scoring, Target Auditing and Missed Opportunity Discovery
+## Project overview
 
-**Contextual Targeting Intelligence** is a Python-based AI/ML system designed to evaluate webpage relevance for contextual advertising campaigns. It analyzes URL patterns, identifies potentially irrelevant existing placements, discovers relevant missed opportunities and generates actionable targeting recommendations.
+This repository contains a reproducible Python prototype for auditing contextual ad-target lists for a U.S. homebuilder campaign. It compares pages where ads were shown (`match_log.csv`) with pages where ads could have shown but did not (`miss_log.csv`), estimates page-topic relevance from URLs, selectively inspects some page content, and produces target-list recommendations for human review.
 
-The system combines URL-first relevance scoring, selective webpage crawling, match auditing, miss mining and an Explainable AI layer to support transparent and evidence-based contextual targeting decisions.
+The prototype is an internship assignment and is **not deployed in production**. Its hand-written relevance weights are not calibrated against a human-labeled validation set. A score is a rule-based topic signal, not a probability and not proof that a person intends to buy a home within 6–18 months.
 
-**Project:** AtomicAds AI/ML Internship Assignment  
-**Domain:** Artificial Intelligence and Machine Learning  
-**Language:** Python
+## Problem statement and campaign brief
 
----
+The advertiser is a large U.S. homebuilder selling newly built single-family homes and townhomes. The campaign aims to reach people planning to buy a home in the next 6–18 months.
 
-# Table of Contents
+Relevant page topics include home buying/selling, new construction, floor plans, mortgage financing, housing-market news, local real estate, relocation, design/decor, renovation, kitchens, and outdoor living. Negative signals include recipes, shopping/gifts, celebrity/entertainment, sports, gaming, politics/crime, weather, commercial real estate, and rental-only content. Geography is the United States.
 
-1. Project Overview
-2. Problem Statement
-3. Objectives
-4. Key Features
-5. System Architecture
-6. Architecture Components and Data Flow
-7. Baseline Scoring Methodology
-8. Explainable AI and Evidence Analysis
-9. Selective Crawling and Compliance
-10. Match Auditor and Miss Miner
-11. Recommendation Engine
-12. Advanced Experimental Scoring
-13. Human-in-the-Loop
-14. Technology Stack
-15. Project Structure
-16. Installation and Setup
-17. Running the Application
-18. Input Dataset Specifications
-19. Output CSV Specifications
-20. Explainability Sidecar Specifications
-21. Configuration and Customization
-22. Testing and Validation
-23. Security and Privacy
-24. Production Feedback Loop
-25. Limitations and Future Improvements
-26. Repository and Author
+The system evaluates **page context**. It does not identify individual people or infer a person's actual purchase timeline.
 
----
+## Technology stack
 
-# 1. Project Overview
+- Python 3.12
+- Pandas and NumPy for CSV processing and aggregation
+- Requests and BeautifulSoup for conservative static-page crawling and text extraction
+- Matplotlib for score-distribution histograms
+- Streamlit and Plotly for the local review dashboard
+- pytest for deterministic unit tests
+- scikit-learn and tqdm are included in the environment requirements but are not needed by the current rule-based scoring path
 
-Contextual Targeting Intelligence addresses the challenge of identifying webpages that are contextually relevant to an advertising campaign.
+## Architecture
 
-For a homebuilder advertising campaign, relevant content may include:
+```mermaid
+flowchart TD
+    A[Assignment CSV inputs] --> B[Data loading and exploration]
+    B --> C[URL parsing]
+    C --> D[Rule-based URL scoring]
+    D --> X[Optional TF-IDF experimental scoring]
+    D --> E[Match audit]
+    D --> F[Miss mining]
+    F --> G[Selective crawler and cache]
+    G --> H[Content extraction and content scoring]
+    E --> I[Target recommendation engine]
+    F --> I
+    I --> J[Output validation]
+    J --> K[Evaluation report and histogram]
+    E --> L[Explanation sidecars]
+    F --> L
+    D --> L
+    X --> M[Separate experimental comparison]
+    L --> N[Offline Streamlit dashboard]
+    M --> N
+    N --> O[Append-only reviewer feedback ledger]
+```
 
-- Home buying and selling.
-- New construction and floor plans.
-- Mortgage and home financing.
-- Housing market information.
-- Home design and renovation.
-- Kitchens, landscaping and outdoor living.
-- Relocation and neighbourhood guides.
+`main.py` runs the reproducible batch pipeline offline. It does not make web requests. The crawler is available as a separate, explicit workflow and obeys robots.txt, rate limits, timeouts, response-size limits, and redirect checks.
 
-The system processes three input datasets:
+The optional experimental scorer runs separately from the baseline batch and recommendation path. The Streamlit dashboard reads local score files and explanation sidecars only. It does not initiate crawling or call external services; reviewer decisions are written to a separate append-only CSV ledger.
 
-| Dataset | Description |
-|---|---|
-| `target_list.csv` | Existing advertising targets |
-| `match_log.csv` | URLs that matched existing targets |
-| `miss_log.csv` | URLs that did not match existing targets |
-
-It evaluates URL relevance, audits existing placements, identifies missed opportunities and generates recommendations for improving targeting coverage.
-
-An additional Explainable AI layer provides supporting evidence behind relevance decisions instead of presenting scores as unexplained outputs.
-
-# 2. Problem Statement
-
-Contextual advertising campaigns depend on selecting webpages that align with campaign objectives.
-
-However, existing targeting lists may contain irrelevant placements, while potentially valuable webpages may remain undiscovered.
-
-This creates two major challenges:
-
-**Existing placement quality:** Identifying irrelevant URLs currently associated with existing advertising targets.
-
-**Missed opportunity discovery:** Finding relevant URLs that are not currently covered by the targeting configuration.
-
-The objective is to develop a modular and explainable system that evaluates URL relevance, selectively retrieves additional webpage evidence when necessary and generates recommendations while maintaining transparency and human oversight.
-
-# 3. Objectives
-
-- Develop a URL-first relevance scoring mechanism.
-- Assign relevance scores between 0 and 100.
-- Audit existing matched URLs.
-- Discover relevant URLs from missed traffic.
-- Generate actionable targeting recommendations.
-- Reduce unnecessary webpage crawling.
-- Introduce Explainable AI for transparent scoring decisions.
-- Analyze evidence strength and uncertainty.
-- Investigate advanced experimental scoring techniques.
-- Support human review and future feedback-driven improvements.
-- Design a scalable production feedback workflow.
-
-# 4. Key Features
-
-| Feature | Description |
-|---|---|
-| URL Preprocessing | Normalizes URLs and extracts hostname and path information. |
-| Baseline Scoring | Evaluates relevance using weighted topic indicators. |
-| Match Auditor | Identifies potentially irrelevant existing placements. |
-| Miss Miner | Discovers potentially relevant missed URLs. |
-| Selective Crawling | Retrieves additional webpage evidence for selected URLs. |
-| Recommendation Engine | Generates targeting improvement recommendations. |
-| Explainable AI | Identifies actual matched signals and scoring contributions. |
-| Evidence Analysis | Evaluates supporting evidence and uncertainty. |
-| Offline Validation | Tests processing without requiring live webpage requests. |
-| Experimental Scoring | Provides a separate foundation for advanced scoring experiments. |
-
-# 5. System Architecture
-
-The project follows a modular pipeline architecture. The baseline scoring and recommendation components remain separate from additional explainability and experimental analysis layers.
-
-## 5.1 Architecture Diagram
-
-
-
-<img width="1488" height="2004" alt="mermaid-diagram" src="https://github.com/user-attachments/assets/6a481758-e51e-4f6e-902c-7d35888a0dff" />
-
-
-## 5.2 Architecture Design Principles
-
-**Modularity:** Each major responsibility is separated into individual components.
-
-**Baseline preservation:** Additional capabilities should not silently alter the existing scoring formula or recommendation behaviour.
-
-**Evidence traceability:** Scoring decisions should be connected to actual signals and supporting evidence.
-
-**Controlled crawling:** Webpage retrieval should be selective and subject to defined restrictions.
-
-**Offline validation:** Scoring, explanation generation and automated tests should operate without unnecessary network requests.
-
-**Extensibility:** Experimental scoring, visualization and human feedback can be added as separate layers.
-
-# 6. Architecture Components and Data Flow
-
-## 6.1 Input Processing Layer
-
-Loads the target list, match log and miss log datasets.
-
-The input processor prepares the data for URL normalization and subsequent relevance analysis.
-
-## 6.2 URL Preprocessing Layer
-
-Normalizes URLs and extracts:
-
-- Hostname and domain information.
-- URL path components.
-- Page slug tokens.
-- Relevant textual indicators.
-- Available geographical evidence.
-
-## 6.3 Baseline Scoring Engine
-
-Evaluates URL relevance using positive and negative topic indicators and produces a score between 0 and 100.
-
-## 6.4 Match Auditor
-
-Analyzes existing matched URLs and identifies potentially irrelevant placements.
-
-## 6.5 Miss Miner
-
-Analyzes unmatched URLs to discover potentially relevant content opportunities.
-
-## 6.6 Selective Crawling Layer
-
-Selects eligible URLs for additional webpage analysis while respecting crawling restrictions and resource limits.
-
-## 6.7 Recommendation Engine
-
-Combines match and miss analysis to generate suggested targeting improvements.
-
-## 6.8 Explainability Layer
-
-Generates evidence-based explanations, weighted contributions and evidence-strength indicators without changing the baseline scoring formula.
-
-## 6.9 Output Layer
-
-Generates the required scored CSV files, recommendations and additional explanation sidecars.
-
-# 7. Baseline Scoring Methodology
-
-The baseline scoring engine evaluates webpage relevance using URL-derived evidence.
-
-## 7.1 URL Feature Extraction
-
-The system extracts:
-
-- Hostname and domain information.
-- URL path components.
-- Page slug tokens.
-- Positive topic indicators.
-- Negative topic indicators.
-- Available geographical evidence.
-
-## 7.2 Weighted Topic Signals
-
-The scorer uses positive and negative topic indicators.
-
-**Positive indicators** represent subjects related to the campaign, such as home buying, new construction, mortgages and home improvement.
-
-**Negative indicators** represent unrelated subjects, such as recipes, entertainment, sports and unrelated commercial content.
-
-The scoring engine combines these signals according to its configured weights and rules.
-
-## 7.3 Relevance Classification
-
-| Score Range | Classification | Interpretation |
-|---|---|---|
-| 70–100 | Relevant | Strong relevance indicators |
-| 40–69 | Review | Ambiguous or mixed evidence |
-| 0–39 | Not Relevant | Weak or negative relevance indicators |
-
-The resulting score represents URL-level relevance, not the probability of a user purchasing a home.
-
-## 7.4 Baseline Preservation
-
-The original scoring engine remains the reference implementation.
-
-Additional experimental scoring and explainability components are designed to operate separately so that existing scoring outputs and recommendation behaviour remain consistent.
-
-# 8. Explainable AI and Evidence Analysis
-
-A major enhancement to the project is the Explainable AI module.
-
-Instead of displaying only a numerical relevance score, the system generates supporting evidence to explain how the scoring decision was reached.
-
-## 8.1 Explanation Components
-
-The explanation sidecars contain information including:
-
-- Original URL score.
-- Final score and classification.
-- Actual matched positive phrases.
-- Actual matched negative phrases.
-- Weighted scoring contributions.
-- Domain and URL path information.
-- Evidence source.
-- Evidence-strength level.
-- Human-readable explanation.
-
-## 8.2 Weighted Contributions
-
-The explainer derives scoring contributions from the existing scorer's matched signals, configured weights and geographical rules.
-
-It validates that the reconstructed score matches the original scorer's score.
-
-If the reconstructed score differs from the original score, validation fails rather than silently generating an inconsistent explanation.
-
-## 8.3 Evidence Strength
-
-The system uses three evidence-strength levels:
-
-| Level | Interpretation |
-|---|---|
-| High | Strong and sufficiently supported evidence |
-| Medium | Partial evidence or some uncertainty |
-| Low | Limited evidence, conflicting signals or insufficient supporting information |
-
-Evidence strength considers:
-
-- Token coverage.
-- Topic specificity.
-- Supporting evidence and corroboration.
-- Conflicting signals.
-- Geographical evidence.
-- Extracted-content quality.
-- Crawl failures.
-
-**Important:** Evidence strength is not a calibrated statistical confidence or a probability that a classification is correct.
-
-## 8.4 Explanation Sidecars
-
-Two additional output files are generated:
-
-- `match_explanations.csv`
-- `miss_explanations.csv`
-
-Each contains 10,000 aligned records in the latest reported validation run.
-
-The original required scored CSV schemas remain unchanged.
-
-# 9. Selective Crawling and Compliance
-
-Crawling every URL would introduce unnecessary network requests and processing overhead.
-
-The project therefore uses a selective crawling approach to retrieve additional evidence only for eligible and selected URLs.
-
-## 9.1 Crawling Workflow
-
-1. Evaluate URL-level evidence.
-2. Identify URLs eligible for additional analysis.
-3. Rank eligible URLs by selection priority.
-4. Apply pilot limits and quotas.
-5. Check crawling permissions.
-6. Retrieve selected webpages.
-7. Extract relevant page content.
-8. Cache responses where applicable.
-9. Record successful and failed attempts.
-10. Preserve URL-only scoring when crawling fails.
-
-## 9.2 Crawling Safeguards
-
-| Safeguard | Purpose |
-|---|---|
-| robots.txt | Respect website crawling restrictions. |
-| Descriptive User-Agent | Identify the crawler appropriately. |
-| Domain rate limit | Maximum one request per second per domain. |
-| Response caching | Avoid unnecessary repeated retrieval. |
-| Timeouts | Prevent indefinite waiting for responses. |
-| Failure tracking | Record inaccessible or unsuccessful requests. |
-| URL validation | Restrict retrieval to supported HTTP(S) URLs. |
-
-## 9.3 Shared Pilot Selection
-
-The system uses a shared pilot selector across the match and miss datasets.
-
-The selection process maintains:
-
-- A hard maximum of 100 URLs combined.
-- Domain quotas.
-- Domain-section quotas.
-- Priority-based selection.
-- Separate tracking of eligible, selected, attempted and completed URLs.
-
-## 9.4 Offline Execution
-
-The latest reported explainability run was performed using existing URL scoring information.
-
-No live HTTP requests were made, and no URLs were attempted during that run.
-
-Explanation generation therefore does not require additional webpage retrieval.
-
-# 10. Match Auditor and Miss Miner
-
-## 10.1 Match Auditor
-
-The Match Auditor examines URLs already associated with existing targets.
-
-Its purpose is to identify potentially irrelevant placements and provide evidence supporting target removal or narrowing recommendations.
-
-It uses relevance scores, explanations and associated targeting information to support the audit process.
-
-## 10.2 Miss Miner
-
-The Miss Miner examines URLs that did not match existing targets.
-
-Its purpose is to identify relevant content opportunities that may be missing from the current targeting configuration.
-
-It helps identify potential additions to the existing targeting list.
-
-## 10.3 Separate Analysis
-
-Match auditing and miss mining are treated as separate analytical tasks.
-
-Their outputs remain independently available for downstream recommendation generation and validation.
-
-# 11. Recommendation Engine
-
-The recommendation engine converts match-auditing and missed-opportunity findings into suggested targeting changes.
-
-## 11.1 Recommendation Actions
-
-Potential recommendation actions include:
-
-- **Remove:** Suggest removing an irrelevant targeting entry.
-- **Add:** Suggest adding a relevant missed targeting opportunity.
-- **Narrow:** Suggest refining an overly broad targeting entry.
-
-The actual available actions and decision rules are determined by the implemented recommendation logic.
-
-## 11.2 Recommendation Levels
-
-Recommendations can be associated with different targeting levels:
-
-| Level | Description |
-|---|---|
-| Domain | Entire website or domain |
-| Section | A particular website section |
-| Page | An individual webpage |
-
-## 11.3 Recommendation Evidence
-
-Recommendation analysis can consider:
-
-- Relevance scores.
-- Number of associated URLs.
-- Sampled traffic volume.
-- Existing target relationships.
-- Match and miss evidence.
-- Supporting reasons.
-
-The recommendation engine remains separate from experimental scoring and explainability enhancements.
-
-Recommendations are suggestions for review and should not be automatically applied without appropriate approval.
-
-# 12. Advanced Experimental Scoring
-
-An optional experimental scoring layer is intended to investigate richer text-based relevance signals.
-
-Potential enhancements include:
-
-- TF-IDF-based text relevance.
-- Weighted topic indicators.
-- Positive and negative evidence analysis.
-- URL context and available page-content signals.
-- Baseline-versus-experimental score comparison.
-
-The experimental scoring layer is designed to remain separate from the baseline scorer.
-
-Experimental scores must not silently replace baseline scores or modify the original recommendation logic.
-
-Accuracy improvements will only be claimed if supported by an appropriate labelled evaluation dataset.
-
-**Implementation status:** Under development until the experimental scorer and comparison tests are verified.
-
-# 13. Human-in-the-Loop
-
-Human review is an important part of the proposed system.
-
-Automated relevance scores and recommendations should support human decision-making rather than replace it.
-
-## 13.1 Proposed Review Workflow
-
-Reviewers should be able to:
-
-- Approve or reject a recommendation.
-- Agree or disagree with an AI classification.
-- Mark a URL as requiring additional evidence.
-- Record review comments.
-- Provide corrected labels.
-
-## 13.2 Feedback Management
-
-Reviewed feedback can be stored separately in a persistent feedback ledger.
-
-This information can support:
-
-- Future scoring evaluation.
-- Threshold refinement.
-- Human-versus-AI comparison.
-- Identification of recurring classification errors.
-- Future model improvements.
-
-Human feedback should not automatically modify scoring weights without an explicit evaluation and approval process.
-
-**Implementation status:** The persistent review interface and feedback workflow are planned enhancements until verified in the repository.
-
-# 14. Technology Stack
-
-| Category | Technologies |
-|---|---|
-| Programming Language | Python |
-| Data Processing | Pandas, NumPy (where used) |
-| Web Requests | Requests |
-| HTML Parsing | BeautifulSoup |
-| Testing | Pytest |
-| Development Environment | Visual Studio Code |
-| Version Control | Git and GitHub |
-| Experimental NLP | TF-IDF / Scikit-learn (experimental stage) |
-| Visualization | Streamlit and Plotly (planned dashboard) |
-
-# 15. Project Structure
-
-The following is a representative structure based on the known project components. The final tree should be synchronized with the actual repository before publication.
+## Folder structure
 
 ```text
-contextual-targeting-intelligence/
-│
-├── src/
-│   ├── explainability.py
-│   ├── match_auditor.py
-│   ├── miss_miner.py
-│   ├── output_generator.py
-│   ├── url_parser.py
-│   ├── relevance_scorer.py
-│   ├── crawler.py
-│   ├── content_extractor.py
-│   ├── cache_manager.py
-│   ├── pilot_selection.py
-│   └── ...
-│
-├── tests/
-│   ├── test_explainability.py
-│   ├── test_output_generator.py
-│   ├── test_pilot_selection.py
-│   └── ...
-│
-├── outputs/
-│   ├── scored_matches.csv
-│   ├── scored_misses.csv
-│   ├── recommendations.csv
-│   ├── match_explanations.csv
-│   └── miss_explanations.csv
-│
-├── docs/
-│   └── technical_writeup.md
-│
-├── README.md
+atomicads_contextual_feedback/
+├── data/                 # target_list.csv, match_log.csv, miss_log.csv
+├── docs/                 # production design and submission write-up
+├── notebooks/            # optional exploration
+├── outputs/              # generated CSVs, reports, and plots
+├── src/                  # reusable modules
+├── tests/                # pytest unit tests
+├── main.py               # full offline pipeline entry point
 ├── requirements.txt
-└── .gitignore
+└── README.md
 ```
 
-# 16. Installation and Setup
+## Installation
 
-## 16.1 Prerequisites
-
-- Python 3.x compatible with the project's dependencies.
-- Git.
-- A code editor such as Visual Studio Code.
-- The three required assignment input datasets.
-
-## 16.2 Clone the Repository
-
-```bash
-git clone https://github.com/Dharshini-s29/contextual-targeting-intelligence.git
-```
-
-Navigate into the project directory:
-
-```bash
-cd contextual-targeting-intelligence
-```
-
-## 16.3 Create a Virtual Environment
-
-For Windows PowerShell:
+Use Python 3.12. From the project root in PowerShell:
 
 ```powershell
-python -m venv .venv
-```
-
-Activate the environment:
-
-```powershell
-.venv\Scripts\Activate.ps1
-```
-
-## 16.4 Install Dependencies
-
-```bash
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
 ```
 
-## 16.5 Configure Input Data
+In VS Code, open the `atomicads_contextual_feedback` folder and choose `.venv` with **Python: Select Interpreter** if it is not selected automatically. Machine-specific `.vscode` settings are ignored by Git, so select the interpreter on each workstation. On macOS/Linux, create the environment with `python3.12 -m venv .venv` and activate it with `source .venv/bin/activate`.
 
-Place the required assignment CSV files in the input directory specified by the project configuration.
+The three input CSV files must be present under `data/` with these columns:
 
-The original assignment datasets should not be included in the public repository.
+- `target_list.csv`: `target`
+- `match_log.csv`: `url`, `sampled_count`
+- `miss_log.csv`: `url`, `sampled_count`
 
-# 17. Running the Application
+## Execution commands
 
-The pipeline should be executed using the actual entry point and configuration supported by the repository.
+Run the complete deterministic pipeline from the project root:
 
-### Run the pipeline
-
-Use the project's configured pipeline entry point and documented arguments to process the input datasets and generate the required output files.
-
-### Run automated tests
-
-```bash
-python -m pytest -v
+```powershell
+python main.py
 ```
 
-### Run a specific test module
+This rebuilds URL-only match/miss scores from the input CSVs, creates recommendations, validates the files, and refreshes evaluation artifacts. It makes no external requests. To check existing output files without replacing them:
 
-```bash
-python -m pytest tests/test_explainability.py -v
+```powershell
+python main.py --validate-only
 ```
 
-### Run the dashboard
+To run tests:
 
-A dashboard execution command should be documented here once the Streamlit dashboard is implemented and its actual entry-point file is confirmed.
+```powershell
+python -m pytest -q
+```
 
-**Execution note:** The exact pipeline command and input/output paths must be confirmed against the current source code before this README is published. No unsupported command-line arguments are assumed.
+Launch the local dashboard from the project root:
 
-# 18. Input Dataset Specifications
+```powershell
+streamlit run dashboard/app.py
+```
 
-The system processes three input datasets.
+It reads `outputs/` by default. Use the sidebar path field to select another local output directory. No crawling occurs from the dashboard. Run `python -m src.experimental_scorer` first if `experimental_scores.csv` is absent; score comparison and the reviewer form require that optional file.
 
-## 18.1 target_list.csv
+To invoke individual tools:
 
-| Column | Description |
+```powershell
+python -m src.output_generator --rebuild-offline
+python -m src.evaluation --output-dir outputs
+python -m src.miss_miner --crawl-selected --max-crawls 100
+```
+
+The last command makes live requests for selected URLs. Use it only when a live crawl is intended; robots restrictions and crawler safeguards still apply. The live crawl output is not exactly reproducible because page contents and site availability can change. The offline pipeline is reproducible from the CSV inputs and code versions.
+
+## Modules
+
+| Module | Responsibility |
 |---|---|
-| `target` | Existing targeting URL or target pattern |
+| `data_loader.py` | Loads and validates the three assignment CSV files. |
+| `data_exploration.py` | Creates the descriptive data-quality report without labeling pages relevant or irrelevant. |
+| `url_parser.py` | Extracts domains, paths, and cleaned meaningful URL tokens. |
+| `relevance_scorer.py` | Applies weighted positive/negative topic rules and geography caps; combines URL and content scores when content exists. |
+| `experimental_scorer.py` | Optional offline experiment that writes separate weighted-topic and TF-IDF scores to `outputs/experimental_scores.csv`; it never changes baseline scores or recommendations. |
+| `dashboard_data.py` | Validates and joins saved baseline scores, experimental scores, explanations, recommendations, and feedback for the dashboard. It performs local file reads only. |
+| `reviewer_feedback.py` | Validates and appends human decisions to `outputs/reviewer_feedback.csv`; it does not update score or recommendation files. |
+| `explainability.py` | Writes per-URL score-contribution, evidence, context, and evidence-strength sidecars; it checks reconstructed scores against the existing scorer. |
+| `crawler.py` | Makes crawl decisions and performs robots-aware, rate-limited, bounded HTTP requests. |
+| `content_extractor.py` | Removes common page chrome and extracts readable headings and paragraphs from static HTML. |
+| `cache_manager.py` | Caches crawl successes and failures with timestamps and configurable expiry. |
+| `match_auditor.py` | Scores match-log URLs and selects the longest target matching exact URL or slash-delimited descendants. |
+| `miss_miner.py` | Scores missed URLs and groups them by domain and first descriptive section. |
+| `recommender.py` | Produces cautious add/remove suggestions with evidence counts and target coverage checks. |
+| `evaluation.py` | Reports descriptive score statistics, histograms, crawl-score changes, and example URLs. |
+| `output_generator.py` | Rebuilds or validates required output schemas and target matching. |
+| `main.py` | Runs the full offline workflow and prints a final execution summary. |
+| `dashboard/app.py` | Provides local score comparisons, XAI visualizations, match/miss review, recommendations, and feedback entry/history. |
 
-Contains the existing website, section or page targets used for contextual matching.
+## Scoring methodology
 
-## 18.2 match_log.csv
+The URL scorer starts at 20. Strong home-buying signals add 32 points; new construction/floor-plan signals add 30; mortgages/financing add 25; housing-market and relocation signals add 18; home design/renovation signals add 20. A second positive topic group adds 5 corroboration points. Negative indicators subtract topic-specific weights (roughly 22–36 points). Geography adds a small U.S. signal adjustment or subtracts points for a non-U.S. suffix. Uncertain geography or insufficient URL information caps the score at 69.
 
-| Column | Description |
+Scores are clamped to 0–100 and mapped to 70–100 Relevant, 40–69 Needs review, and 0–39 Not relevant. The values are interpretable rules, not calibrated probabilities. A keyword trap can still happen; the reason field exposes matched positive/negative topics.
+
+### Optional experimental scorer
+
+Run `python -m src.experimental_scorer` to create `outputs/experimental_scores.csv` for match and miss URLs. This command is separate from `main.py`, performs no HTTP requests, reads baseline scores only for comparison, and does not modify `scored_matches.csv`, `scored_misses.csv`, or recommendations. To include previously saved crawl text, pass `--content-file path\to\content.csv` with columns `dataset,row_index,url,text`; dataset values are `matches` or `misses`, and row indices start at 1. The sidecar must align exactly with the original URL at that row.
+
+The experimental formula is `clip(20 + positive topic weights - negative topic weights + 5 for two or more positive categories - 5 for positive/negative conflict + hostname adjustment (+/-3) + first-section adjustment (+/-2) + content-quality adjustment (-2/0/+2) + round(20 * (weighted positive TF-IDF similarity - weighted negative TF-IDF similarity)), 0, 100)`. Topic and context weights are configurable with `ExperimentalScoringSettings` in Python. Default positive category weights are 25, 22, 18, 18, 12, 15, 9, 10, 8, and 10; negative weights are 22, 20, 24, 24, 18, 20, 20, and 25 in the category order defined in `src/experimental_scorer.py`. TF-IDF compares URL/content terms with campaign-topic phrase descriptions using unigram/bigram cosine similarity. Similarity is lexical evidence, not a probability. The score is exploratory: categories, phrase lists, weights, and section heuristics need human review, and no accuracy improvement is claimed without labeled validation data.
+
+The dashboard joins experiment and baseline rows by dataset, row index, and original URL. It flags a disagreement when the classification changes or the absolute score delta meets the selected threshold (15 points by default). The displayed reason includes the score difference and experimental evidence components. This is a review aid, not a winning-model decision.
+
+## Explainability and evidence strength
+
+The rule scorer remains the source of the baseline score. Separate `match_explanations.csv` and `miss_explanations.csv` sidecars show the original URL score, final classification, domain and path, matched positive and negative phrases, actual topic-weight contributions, geography adjustment, corroboration bonus, caps, evidence source, and a human-readable explanation. The explainer uses the current rule weights and matched indicators and raises an error if the reconstructed component score disagrees with the scorer. It does not add columns to the scored CSVs or change recommendations.
+
+Each sidecar also contains an evidence-strength label: High, Medium, or Low. This label is based on meaningful token count, specific and independent topic groups, topic conflicts, geography evidence, extraction quality, and crawl failure/missing-content details. It describes evidence quality only. It is not statistical confidence, a probability, or a second relevance score. A failed crawl lowers evidence strength while preserving the URL-only score. For a successful crawl, detailed content contributions are included only when the extracted text is available in memory during that scoring run.
+
+### Human review workflow
+
+On the dashboard's **Review & history** page, a reviewer selects a URL, sees baseline and experimental evidence, and records `approve`, `reject`, or `further_review`. A corrected classification is optional and comments are supported. Each submission appends one timestamped row with reviewer identity and both scores to `outputs/reviewer_feedback.csv`; previous decisions remain intact. Feedback is available for later analysis but does not retrain a model, change scores, regenerate recommendations, or overwrite original outputs.
+
+## Crawling methodology
+
+The crawler classifies geography as explicitly U.S., explicitly non-U.S., unknown, or mixed/conflicting. Explicit non-U.S. URLs are excluded unless the URL also provides U.S. geography evidence. Unknown geography by itself enters only a low-priority sampling pool; it does not make a direct crawl decision. Too few meaningful tokens, opaque paths, conflicting positive/negative topics, and uncertain scores receive higher priority. Match and miss candidates are combined before selection under one global budget of at most 100 URLs, 10 per domain, and 5 per domain/section, ordered by priority and then sampled traffic. Running either audit path separately recomputes that same combined selection from both available input logs. Before fetching a page, the crawler checks robots.txt and fails conservatively when permission cannot be established. It uses a descriptive User-Agent, one-request-per-second-per-domain pacing, timeouts, a response-size limit, HTTP(S)-only validation, and safe redirect checks. Requests/BeautifulSoup do not execute JavaScript. Failed or blocked pages retain their URL-only score and use `scored_from=crawl_failed`.
+
+Historical live crawl (Step 7): 100 selected miss-log URLs were attempted; 6 succeeded and 94 failed or were blocked. The remaining 9,471 selected miss candidates were outside that run's cap. These are historical aggregate counts only: individual pilot crawl records were not retained. In the current offline run, the audit recomputes decisions for 20,000 URLs: 19,712 are eligible for consideration, 100 are selected for the pilot, and none are attempted. The 100 are marked `selected_but_not_attempted`; 19,900 have `crawl_status=skipped`, including 19,612 eligible URLs excluded by the total or diversity quotas. There are 0 current successes, failures, or blocked attempts, and 0 historical per-URL outcomes in this audit. All current match and miss rows remain `scored_from=url`.
+
+## Outputs
+
+| File | Contents |
 |---|---|
-| `url` | Observed webpage URL |
-| `sampled_count` | Associated sampled traffic count |
+| `outputs/scored_matches.csv` | `url, score, scored_from, reason, matched_target` |
+| `outputs/scored_misses.csv` | `url, score, scored_from, reason` |
+| `outputs/recommendations.csv` | `target, action, level, score, url_count, sampled_count, reason` |
+| `outputs/match_explanations.csv` / `miss_explanations.csv` | Per-row score breakdown, matched evidence, URL context, source, evidence-strength reasons, and decision explanation. These are sidecars; the required score-file schemas remain unchanged. |
+| `outputs/experimental_scores.csv` | Optional experimental-only scores, topic contributions, TF-IDF similarities, context adjustments, baseline comparison, and evidence source. Not consumed by recommendation generation. |
+| `outputs/reviewer_feedback.csv` | Created only when a reviewer submits feedback in the dashboard; append-only local history with timestamp, decision, optional corrected classification, and comment. |
+| `outputs/data_summary.txt` | Input shapes, missing/duplicate checks, domains, URL lengths, and URL patterns. |
+| `outputs/miss_group_summary.csv` / `miss_domain_summary.csv` | Miss inventory counts and sampled traffic grouped by section/domain. |
+| `outputs/score_distribution.png` | Match/miss score histograms. |
+| `outputs/evaluation_report.txt` | Descriptive statistics and interpretation limits. |
+| `outputs/example_analysis.csv` | Borderline, irrelevant, keyword-trap, opaque, and high-score example slot. |
+| `outputs/final_execution_summary.json` | Output-validation checks and row/source counts. |
+| `outputs/crawl_audit.csv` | Per-URL current crawl decision, reason, status, available HTTP/failure/cache fields, and score provenance. It does not reconstruct unavailable historical pilot outcomes. |
 
-Contains URLs that matched existing targeting entries.
+The required scored CSVs preserve original URL strings and row order. Scores are integer values in 0–100. `scored_from` is `url`, `crawl`, or `crawl_failed`.
 
-## 18.3 miss_log.csv
+## Evaluation methodology
 
-| Column | Description |
-|---|---|
-| `url` | Observed webpage URL |
-| `sampled_count` | Associated sampled traffic count |
+The evaluation reports mean, median, sample standard deviation, and score-band percentages. The current offline evaluation has **zero retained crawl-score comparisons**, because the current score files are URL-only. An earlier historical live-crawl run had six successful pages, but its per-URL outcomes and component-score records are not retained in the current outputs. Band shares describe rule outputs; they are **not** accuracy, precision, or recall. No human-labeled ground-truth set is provided.
 
-Contains URLs that did not match existing targeting entries.
+## Known limitations
 
-# 19. Output CSV Specifications
+- Rule weights and score thresholds have not been calibrated against human-reviewed examples.
+- URL wording may omit relevant context or contain misleading keywords; geography can be unclear.
+- The crawl sample is capped and may be blocked, paywalled, too large, or JavaScript-rendered.
+- The match audit is URL-only; the miss crawl sample is not random.
+- Recommendation and score changes should be reviewed by a media buyer; they are not automatic deployment instructions.
+- Results are not evidence of individual purchase intent or campaign lift.
+- The CSV feedback ledger is suitable for a local prototype; it does not provide multi-user locking, authentication, or centralized audit storage.
+- Dashboard filtering and evidence plots summarize saved artifacts; they do not validate scoring against ground truth.
 
-The system produces three required assignment outputs.
+## Production design
 
-## 19.1 scored_matches.csv
-
-| Column | Description |
-|---|---|
-| `url` | Scored URL |
-| `score` | Relevance score |
-| `scored_from` | Evidence source |
-| `reason` | Scoring explanation |
-| `matched_target` | Matched targeting entry |
-
-## 19.2 scored_misses.csv
-
-| Column | Description |
-|---|---|
-| `url` | Scored URL |
-| `score` | Relevance score |
-| `scored_from` | Evidence source |
-| `reason` | Scoring explanation |
-
-## 19.3 recommendations.csv
-
-| Column | Description |
-|---|---|
-| `target` | Recommended targeting entry |
-| `action` | Suggested action |
-| `level` | Recommendation level |
-| `score` | Supporting relevance score |
-| `url_count` | Number of URLs represented |
-| `sampled_count` | Associated sampled traffic |
-| `reason` | Recommendation justification |
-
-The required assignment output schemas are preserved independently of the explanation sidecars.
-
-# 20. Explainability Sidecar Specifications
-
-The explainability module generates two additional files.
-
-| File | Description |
-|---|---|
-| `match_explanations.csv` | Detailed explanations for matched URLs |
-| `miss_explanations.csv` | Detailed explanations for missed URLs |
-
-The explanation records include the following information:
-
-| Information | Purpose |
-|---|---|
-| Original score | Score from the baseline scorer |
-| Final score | Score associated with the final classification |
-| Classification | Relevant, Review or Not Relevant |
-| Positive phrases | Actual matched positive signals |
-| Negative phrases | Actual matched negative signals |
-| Weighted contributions | Contributions derived from scorer rules |
-| Domain | URL hostname information |
-| Path | URL path information |
-| Evidence source | Source of supporting evidence |
-| Evidence strength | High, Medium or Low |
-| Explanation | Human-readable description |
-
-The exact column names and data types should be taken from the generated CSV files.
-
-These sidecars provide detailed explanations without changing the required scored output schemas.
-
-# 21. Configuration and Customization
-
-The system's scoring and crawling behaviour may depend on configuration values defined in its source files or configuration directory.
-
-Important settings to document and maintain include:
-
-- Positive and negative topic weights.
-- Relevance classification thresholds.
-- Crawl eligibility rules.
-- Maximum pilot selection size.
-- Per-domain and domain-section quotas.
-- Request rate limits.
-- Timeout and caching settings.
-- Input and output paths.
-
-Configuration values should be modified only after understanding their effect on scoring, crawling and output consistency.
-
-The shared pilot selection limit must remain bounded by the combined maximum of 100 URLs across match and miss datasets.
-
-# 22. Testing and Validation
-
-The project uses automated tests to verify scoring behaviour, data processing, output generation, crawling controls and explainability.
-
-## 22.1 Latest Reported Validation
-
-| Validation | Result |
-|---|---|
-| Full automated test suite | 101 passed |
-| Match explanation records | 10,000 |
-| Miss explanation records | 10,000 |
-| Explanation alignment | Passed |
-| Baseline score regression checks | Passed |
-| Recommendation output | 3 rows preserved |
-| Offline HTTP requests | 0 |
-
-## 22.2 Baseline Regression Checks
-
-The following baseline scores remained unchanged:
-
-`54, 89, 0, 40, 69`
-
-The explainability module validates that reconstructed contributions agree with the existing scorer.
-
-## 22.3 Pipeline Validation
-
-The validation process checks:
-
-- Input dataset processing.
-- URL normalization.
-- Scoring consistency.
-- Match and miss output generation.
-- Recommendation output preservation.
-- Explanation sidecar alignment.
-- Shared pilot selection limits.
-- Offline execution behaviour.
-- Crawling failure handling.
-
-## 22.4 Accuracy Limitations
-
-No labelled ground-truth dataset has been used to establish classification accuracy.
-
-Therefore, reported test results demonstrate implementation and consistency checks, not measured predictive accuracy.
-
-# 23. Security and Privacy
-
-The project should follow responsible data handling practices.
-
-- Original assignment datasets should remain private.
-- Credentials and API keys must not be committed.
-- Environment files containing secrets should be excluded using `.gitignore`.
-- Public repository contents should be reviewed before publishing.
-- Temporary files and local cache data should be excluded where appropriate.
-- Crawling should respect robots.txt and configured request limits.
-- External webpages should not be accessed unnecessarily.
-
-The public repository should contain the source code, documentation, tests and safe sample data only.
-
-# 24. Production Feedback Loop
-
-The proposed production feedback loop consists of the following stages:
-
-1. Ingest fresh match and miss logs.
-2. Normalize and process incoming URLs.
-3. Apply baseline relevance scoring.
-4. Select uncertain URLs for additional evidence collection.
-5. Audit existing matched placements.
-6. Discover relevant missed opportunities.
-7. Generate targeting recommendations.
-8. Present recommendations for human review.
-9. Store reviewed decisions and feedback.
-10. Monitor subsequent targeting performance using new data.
-
-For a production environment processing approximately 100 million bid requests, batch processing, efficient URL lookup, caching and selective crawling are important design considerations.
-
-Potential production considerations include:
-
-- Processing throughput.
-- Scoring latency.
-- Storage requirements.
-- Cache hit rate.
-- Crawl request volume.
-- Infrastructure and operational cost.
-- Monitoring and failure recovery.
-
-Actual throughput, latency and infrastructure costs must be established through benchmarking and load testing before production-scale performance claims are made.
-
-# 25. Limitations and Future Improvements
-
-## 25.1 Current Limitations
-
-- URL-only scoring cannot fully understand webpage meaning.
-- URL evidence cannot reliably establish user purchase intent.
-- Geographical relevance may remain uncertain when explicit location evidence is unavailable.
-- Crawling can fail because of inaccessible pages, robots restrictions or extraction limitations.
-- Classification accuracy has not been measured against labelled ground truth.
-- Production-scale throughput and cost have not yet been benchmarked.
-
-## 25.2 Future Improvements
-
-- Complete and validate advanced experimental scoring.
-- Compare baseline and experimental scoring using labelled data.
-- Develop an interactive Streamlit and Plotly dashboard.
-- Implement a persistent Human-in-the-Loop review workflow.
-- Collect reviewed labels for evaluation.
-- Improve semantic page-content analysis.
-- Evaluate scoring thresholds and evidence quality.
-- Conduct performance and scalability testing.
-- Introduce monitoring and feedback-driven evaluation.
-
-# 26. Repository and Author
-
-**GitHub Repository:**
-
-[Contextual Targeting Intelligence](https://github.com/Dharshini-s29/contextual-targeting-intelligence)
-
-**Project:** AtomicAds AI/ML Internship Assignment
-
-**Author:** Dharshini S.  
-**Degree:** B.Tech – Artificial Intelligence and Machine Learning  
-**Institution:** Rajalakshmi Engineering College
-
----
-
-*Contextual Targeting Intelligence aims to make contextual advertising decisions more transparent, evidence-based and reviewable through modular relevance scoring, selective crawling and Explainable AI.*
+See [`docs/production_design.md`](docs/production_design.md) for proposed scheduling, thresholds, human review, safeguards, measurement, architecture, and explicitly assumed scale estimates. It describes a future design, not deployed infrastructure.

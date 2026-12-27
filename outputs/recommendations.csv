@@ -1,0 +1,4 @@
+target,action,level,score,url_count,sampled_count,reason
+remax.ca,remove,site,9,51,689,"Matched 51 URLs with 689 sampled impressions. The target has the explicit non-U.S. .ca suffix; 51 URLs scored below 40, 0 need review, and none scored 70+. Scores are URL/page signals, so review the placement data before applying removal."
+realtor.ca,remove,site,12,14,225,"Matched 14 URLs with 225 sampled impressions. The target has the explicit non-U.S. .ca suffix; 14 URLs scored below 40, 0 need review, and none scored 70+. Scores are URL/page signals, so review the placement data before applying removal."
+rightmove.co.uk,remove,site,14,9,320,"Matched 9 URLs with 320 sampled impressions. The target has the explicit non-U.S. .co.uk suffix; 8 URLs scored below 40, 1 need review, and none scored 70+. Scores are URL/page signals, so review the placement data before applying removal."

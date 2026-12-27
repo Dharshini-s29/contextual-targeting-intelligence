@@ -1,0 +1,59 @@
+AtomicAds score sanity-check report
+===================================
+
+Scope and interpretation
+------------------------
+These are descriptive diagnostics of the current rule-based scores. No labelled ground-truth set was provided.
+Score-band percentages describe how many URLs fall in each configured band; they are not accuracy, precision, or recall.
+A score is an interpretable rule output, not a probability that a page or person is relevant.
+
+Score distributions
+-------------------
+Matched URLs (n=10,000 URLs):
+  Mean score: 20.36
+  Median score: 20.00
+  Standard deviation (sample): 5.28
+  Relevant (70–100): 0 (0.00%)
+  Needs review (40–69): 317 (3.17%)
+  Not relevant (0–39): 9,683 (96.83%)
+Missed URLs (n=10,000 URLs):
+  Mean score: 13.40
+  Median score: 20.00
+  Standard deviation (sample): 9.47
+  Relevant (70–100): 0 (0.00%)
+  Needs review (40–69): 22 (0.22%)
+  Not relevant (0–39): 9,978 (99.78%)
+
+Metric guide
+------------
+Mean: arithmetic average score; it can move when a few scores are unusually high or low.
+Median: middle score after sorting; half of the URLs are at or below it and half at or above it.
+Standard deviation: typical spread around the mean; this report uses the sample standard deviation.
+Band percentage: share of URLs assigned to a score band, not share correctly classified.
+
+Crawled URL versus page-content comparison
+------------------------------------------
+No successful crawls with parseable component scores were available.
+
+Sanity checks and examples
+--------------------------
+Negative URL topic signals appear in 230 matched and 3,279 missed URL explanations.
+14 rows have both positive and negative URL topic signals; negative topic weights are subtracted by the scoring rule.
+Keyword-trap arithmetic: realtor.com/news/celebrity-real-estate/taylor-swift-julia-roberts-interview-new-york-city-townhouse-wedding-travis-kelce scored 22: base 20 + new-construction signal 30 + possible New York geography 2 - celebrity signal 30. Without the negative celebrity weight, the same URL evidence would score 52.
+- highly_relevant: No observed URL scored 70 or higher; no highly relevant example is available.
+- borderline (matches, score 69): rightmove.co.uk/new-homes-for-sale/find.html. Positive URL topics: home buying and selling, new construction and floor plans; multiple positive topic groups add 5 corroboration points; geography: Possible non-U.S. location signal from .uk domain; possible non-U.S. geography caps the maximum score at the review band; topic evidence does not establish a person's purchase timeline. Skipped because the URL has an explicit non-U.S. geography signal and no mixed U.S. audience evidence. URL score 69 is in the uncertain score range
+- irrelevant (matches, score 20): nypost.com/2026/11/09/real-estate/inside-jensen-huangs-38m-san-francisco-mansion. No clear homebuyer topic indicators matched; geography: Uncertain; no explicit U.S. URL signal found; uncertain geography caps the maximum score at the review band; topic evidence does not establish a person's purchase timeline. Eligible at low priority, but not selected for the pilot because of its total or diversity quota; URL-only score retained.
+- keyword_trap (matches, score 22): realtor.com/news/celebrity-real-estate/taylor-swift-julia-roberts-interview-new-york-city-townhouse-wedding-travis-kelce. Positive URL topics: new construction and floor plans; negative URL topics: celebrity news; geography: Possible U.S. state or district name; location is not verified; topic evidence does not establish a person's purchase timeline. Selected for the pilot at high priority, but no live crawl was requested; URL-only score retained.
+- opaque_url (misses, score 20): atlas.taboolanews.com/new-summary-page/-3417472073082057003. No clear homebuyer topic indicators matched; geography: Uncertain; no explicit U.S. URL signal found; uncertain geography caps the maximum score at the review band; topic evidence does not establish a person's purchase timeline. Eligible at low priority, but not selected for the pilot because of its total or diversity quota; URL-only score retained.
+
+Possible false positives and false negatives
+---------------------------------------------
+A URL can score too high when a keyword is incidental (for example, a townhouse mentioned in celebrity news) or when broad home-design terms appear in unrelated content.
+A URL can score too low when a relevant article uses an opaque or unusual slug, omits buyer terms, or is capped because geography is uncertain.
+A successful crawl can still miss article context because Requests and BeautifulSoup do not run JavaScript and the extractor can omit content.
+Most match scores are URL-only; only a small, selected group of missed URLs has page-content scores. This makes the two datasets' score distributions descriptive, not a controlled comparison.
+
+Outputs
+-------
+Histogram: outputs\score_distribution.png
+Example analysis: outputs\example_analysis.csv
